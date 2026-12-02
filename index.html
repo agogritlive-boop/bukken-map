@@ -24,6 +24,7 @@
          padding:4px 9px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); white-space:nowrap; cursor:pointer; margin-top:-7px; }
   .pin::after { content:""; position:absolute; left:50%; bottom:-7px; width:10px; height:10px; background:#fff; border-right:2px solid var(--navy); border-bottom:2px solid var(--navy); transform:translateX(-50%) rotate(45deg); }
   .pin small { display:block; font-weight:500; font-size:10px; color:var(--sub); line-height:1.1; }
+  .pin.grp { background:var(--navy); color:#fff; } .pin.grp::after { background:var(--navy); } .pin.grp small { color:#cfd6e6; }
   .pin.sel { background:var(--orange); border-color:var(--orange); color:#fff; z-index:9; }
   .pin.sel::after { background:var(--orange); border-color:var(--orange); } .pin.sel small { color:#ffe3d3; }
   #count { position:absolute; right:10px; bottom:28px; background:#fff; border-radius:16px; padding:6px 12px; font-size:12px; box-shadow:0 1px 4px rgba(0,0,0,.2); z-index:4; cursor:pointer; }
@@ -186,21 +187,44 @@ function initMap() {
     constructor(x) { super(); this.x = x; this.el = null; }
     onAdd() {
       const d = this.el = document.createElement("div");
-      d.className = "pin" + (st.sel && st.sel.id === this.x.id ? " sel" : "");
-      d.innerHTML = `${esc(yen(this.x.price))}<small>${esc(short(this.x.kind))}${this.x.yield ? " " + this.x.yield + "%" : ""}</small>`;
-      d.addEventListener("click", e => { e.stopPropagation(); openItem(this.x.id); });
+      const g = this.x.grp;      // 近い物件をまとめた印（押すと広がる）
+      d.className = "pin" + (g ? " grp" : st.sel && st.sel.id === this.x.id ? " sel" : "");
+      d.innerHTML = g ? `${g.length}件<small>押すと広がります</small>`
+        : `${esc(yen(this.x.price))}<small>${esc(short(this.x.kind))}${this.x.yield ? " " + this.x.yield + "%" : ""}</small>`;
+      d.addEventListener("click", e => { e.stopPropagation(); g ? spread(g) : openItem(this.x.id); });
       this.getPanes().overlayMouseTarget.appendChild(d);
     }
     draw() { const p = this.getProjection().fromLatLngToDivPixel(new google.maps.LatLng(this.x.lat, this.x.lng)); if (p && this.el) { this.el.style.left = p.x + "px"; this.el.style.top = p.y + "px"; } }
     onRemove() { if (this.el) { this.el.remove(); this.el = null; } }
   };
   st.map.addListener("click", closeSheet);
+  st.map.addListener("zoom_changed", drawPins);
   drawPins();
+}
+// 今の縮尺で印どうしが重なる物件を1つにまとめる（選んでいる物件はまとめない）
+function clusters() {
+  const k = 256 * Math.pow(2, st.map.getZoom() || 9);
+  const px = x => { const s = Math.sin(x.lat * Math.PI / 180); return [(x.lng + 180) / 360 * k, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * k]; };
+  const out = [];
+  for (const x of st.shown) {
+    const p = px(x), solo = !!(st.sel && st.sel.id === x.id);
+    const c = solo ? null : out.find(c => !c.solo && Math.abs(c.p[0] - p[0]) < 104 && Math.abs(c.p[1] - p[1]) < 50);
+    if (c) c.items.push(x); else out.push({ p, solo, items: [x] });
+  }
+  return out.map(c => c.items.length === 1 ? c.items[0]
+    : { grp: c.items, lat: c.items.reduce((a, x) => a + x.lat, 0) / c.items.length, lng: c.items.reduce((a, x) => a + x.lng, 0) / c.items.length });
+}
+function spread(items) {
+  const same = items.every(x => x.lat === items[0].lat && x.lng === items[0].lng);
+  if (same || st.map.getZoom() >= 16) { $("list").style.display = "block"; return chips(); }   // これ以上広がらないときは一覧で選んでもらう
+  const b = new google.maps.LatLngBounds();
+  items.forEach(x => b.extend({ lat: x.lat, lng: x.lng }));
+  st.map.fitBounds(b, { top: 150, bottom: 90, left: 70, right: 70 });
 }
 function drawPins() {
   if (!st.map || !Pin) return;
   st.pins.forEach(p => p.setMap(null));
-  st.pins = st.shown.map(x => { const p = new Pin(x); p.setMap(st.map); return p; });
+  st.pins = clusters().map(x => { const p = new Pin(x); p.setMap(st.map); return p; });
 }
 window.initMap = initMap;
 

@@ -1,1 +1,1 @@
-window.KAIIN = {"key": "", "endpoint": ""};
+window.KAIIN = {"key": "", "endpoint": "https://script.google.com/macros/s/AKfycbx4TZSZr8FmkAODsSpNpFcQi4pliXU7Hxw8MokjzfeDJ3-UJS_MMt1ErUBMTMhVMgy2Hw/exec"};

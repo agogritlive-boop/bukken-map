@@ -1,0 +1,1 @@
+window.KAIIN = {"key": "", "endpoint": ""};

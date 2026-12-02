@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>アグリヴ 物件マップ（会員用）</title>
+<style>
+  :root { --navy:#1A2744; --orange:#E85C1A; --ink:#1f2430; --sub:#667085; --line:#e4e7ec; --bg:#f6f7f9; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif; color:var(--ink); }
+  #app { position:fixed; inset:0; overflow:hidden; }
+  header { position:absolute; inset:0 0 auto 0; height:52px; background:var(--navy); color:#fff; display:flex; align-items:center; padding:0 14px; z-index:30; }
+  header b { font-size:16px; }
+  header span { margin-left:auto; font-size:11px; background:rgba(255,255,255,.16); padding:3px 8px; border-radius:10px; }
+  #chips { position:absolute; top:60px; left:10px; right:10px; display:flex; gap:6px; z-index:20; overflow-x:auto; }
+  .chip { background:#fff; border:1px solid var(--line); border-radius:16px; padding:6px 12px; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,.12); white-space:nowrap; cursor:pointer; }
+  .chip.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  #map { position:absolute; inset:52px 0 0 0; background:#e9edf0; }
+  #list { position:absolute; inset:104px 0 0 0; overflow:auto; padding:8px 12px 40px; display:none; background:var(--bg); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+  .card b { color:var(--navy); font-size:17px; } .card small { color:var(--sub); display:block; }
+  .pin { position:absolute; transform:translate(-50%,-100%); background:#fff; border:2px solid var(--navy); color:var(--navy); font-weight:700; font-size:13px;
+         padding:4px 9px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); white-space:nowrap; cursor:pointer; margin-top:-7px; }
+  .pin::after { content:""; position:absolute; left:50%; bottom:-7px; width:10px; height:10px; background:#fff; border-right:2px solid var(--navy); border-bottom:2px solid var(--navy); transform:translateX(-50%) rotate(45deg); }
+  .pin small { display:block; font-weight:500; font-size:10px; color:var(--sub); line-height:1.1; }
+  .pin.sel { background:var(--orange); border-color:var(--orange); color:#fff; z-index:9; }
+  .pin.sel::after { background:var(--orange); border-color:var(--orange); } .pin.sel small { color:#ffe3d3; }
+  #count { position:absolute; right:10px; bottom:28px; background:#fff; border-radius:16px; padding:6px 12px; font-size:12px; box-shadow:0 1px 4px rgba(0,0,0,.2); z-index:4; cursor:pointer; }
+  #sheet { position:absolute; left:0; right:0; bottom:0; max-height:74%; overflow:auto; background:#fff; border-radius:16px 16px 0 0; box-shadow:0 -4px 18px rgba(0,0,0,.22); z-index:40; padding:8px 16px calc(16px + env(safe-area-inset-bottom)); display:none; }
+  #sheet .grip { width:40px; height:4px; background:#d0d5dd; border-radius:2px; margin:0 auto 6px; }
+  #close { position:absolute; right:10px; top:6px; border:0; background:none; font-size:22px; color:var(--sub); padding:6px 10px; }
+  .kind { display:inline-block; font-size:11px; color:#fff; background:var(--navy); border-radius:3px; padding:2px 7px; }
+  .kind.own { background:#027a48; margin-left:4px; }
+  h2 { margin:6px 0 2px; font-size:17px; }
+  .price { font-size:24px; font-weight:800; color:var(--navy); } .price em { font-style:normal; font-size:14px; font-weight:600; color:var(--orange); margin-left:10px; }
+  .spec { font-size:13px; color:var(--sub); margin:2px 0 10px; line-height:1.5; }
+  .box { background:var(--bg); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+  .box h3 { margin:0 0 6px; font-size:12px; color:var(--sub); font-weight:600; }
+  .row { display:flex; font-size:13px; padding:3px 0; } .row span:first-child { width:86px; color:var(--sub); flex:none; }
+  .btn { display:block; width:100%; border:0; border-radius:10px; background:var(--orange); color:#fff; font-size:17px; font-weight:700; padding:14px; margin-top:10px; cursor:pointer; }
+  .btn.ghost { background:#fff; color:var(--sub); border:1px solid var(--line); font-weight:500; font-size:15px; padding:11px; }
+  .btn:disabled { opacity:.5; }
+  .note { font-size:11px; color:var(--sub); margin-top:8px; line-height:1.6; }
+  #veil { position:absolute; inset:0; background:rgba(16,24,40,.55); z-index:50; display:none; align-items:center; justify-content:center; padding:20px; }
+  .dlg { background:#fff; border-radius:14px; padding:20px 18px 16px; width:100%; max-width:420px; max-height:92%; overflow:auto; }
+  .dlg h2 { font-size:18px; margin:0 0 10px; text-align:center; }
+  .who { background:var(--bg); border-radius:8px; padding:10px 12px; font-size:13px; display:flex; align-items:center; }
+  .who a { margin-left:auto; color:var(--navy); font-size:12px; text-decoration:underline; cursor:pointer; }
+  .what { font-size:13px; color:var(--sub); margin:10px 2px; line-height:1.6; }
+  label { display:block; font-size:12px; color:var(--sub); margin:8px 0 3px; }
+  input[type=text], input[type=email] { width:100%; font-size:16px; padding:10px; border:1px solid #cfd4dc; border-radius:8px; }
+  .agree { display:flex; gap:8px; align-items:flex-start; font-size:12px; color:var(--ink); margin-top:10px; line-height:1.5; }
+  .err { color:#b42318; font-size:12px; margin-top:6px; min-height:1em; }
+  .ok { width:56px; height:56px; border-radius:50%; background:#12b76a; color:#fff; font-size:32px; display:flex; align-items:center; justify-content:center; margin:0 auto 10px; }
+  #hp { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>アグリヴ 物件マップ</b><span>会員用</span></header>
+  <div id="chips"></div>
+  <div id="map"></div>
+  <div id="list"></div>
+  <div id="count"></div>
+
+  <div id="sheet">
+    <div class="grip"></div><button id="close" aria-label="閉じる">×</button>
+    <div id="detail"></div>
+    <button class="btn" id="ask">この物件を問い合わせる</button>
+    <div class="note" id="foot"></div>
+  </div>
+
+  <div id="veil">
+    <div class="dlg" id="d-form" style="display:none">
+      <h2>はじめに教えてください</h2>
+      <div class="what">お返事に使います。この端末が覚えるので、次からは入力は要りません。</div>
+      <label for="f-nick">呼び名（Discord での名前。本名は不要です）</label><input type="text" id="f-nick" maxlength="40" autocomplete="nickname">
+      <label for="f-mail">メールアドレス</label><input type="email" id="f-mail" maxlength="120" autocomplete="email">
+      <input type="text" id="hp" tabindex="-1" autocomplete="off">
+      <div class="agree"><input type="checkbox" id="f-ok"><span>問い合わせの内容と上の2つを、株式会社アグリヴがお返事のために使うことに同意します。</span></div>
+      <div class="err" id="f-err"></div>
+      <button class="btn" id="f-go">次へ</button><button class="btn ghost" data-x>やめる</button>
+    </div>
+    <div class="dlg" id="d-confirm" style="display:none">
+      <h2>この物件を問い合わせますか？</h2>
+      <div class="who"><span id="c-who"></span><a id="c-edit">変更</a></div>
+      <div class="what" id="c-what"></div>
+      <div class="err" id="c-err"></div>
+      <button class="btn" id="c-go">はい、問い合わせる</button><button class="btn ghost" data-x>やめる</button>
+    </div>
+    <div class="dlg" id="d-done" style="display:none">
+      <div class="ok">✓</div><h2>受け付けました</h2>
+      <div class="what" style="text-align:center">株式会社アグリヴの谷から、メールでご連絡します。<br>資料の送付や内見のご希望も、そのメールでご相談ください。</div>
+      <button class="btn ghost" data-x>地図にもどる</button>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const CFG = window.KAIIN || {};
+const st = { items: [], shown: [], sel: null, map: null, pins: [], filter: "すべて", company: {} };
+const yen = v => v >= 10000 ? (Math.floor(v / 10000) + "億" + (v % 10000 ? (v % 10000).toLocaleString() + "万円" : "円")) : v.toLocaleString() + "万円";
+const short = k => k.replace("収益", "").replace("マンション", "ﾏﾝｼｮﾝ");
+const group = k => /区分/.test(k) ? "区分" : /戸建/.test(k) ? "戸建" : /土地/.test(k) ? "土地" : "1棟";
+const me = () => { try { return JSON.parse(localStorage.getItem("kaiin_me") || "null"); } catch (e) { return null; } };
+
+function chips() {
+  const gs = ["すべて", ...new Set(st.items.map(x => group(x.kind)))];
+  $("chips").innerHTML = gs.map(g => `<div class="chip${g === st.filter ? " on" : ""}" data-g="${esc(g)}">${esc(g)}</div>`).join("") +
+    `<div class="chip" id="toggle">${$("list").style.display === "block" ? "地図で見る" : "一覧で見る"}</div>`;
+}
+function apply() {
+  st.shown = st.items.filter(x => st.filter === "すべて" || group(x.kind) === st.filter);
+  $("count").textContent = `${st.shown.length}件`;
+  $("list").innerHTML = st.shown.map(x => `<div class="card" data-id="${esc(x.id)}"><b>${esc(yen(x.price))}</b>${x.yield ? ` <span style="color:var(--orange);font-weight:600">利回り ${x.yield}%</span>` : ""}
+    <small>${esc(x.kind)}｜${esc(x.loc)}</small><small>${esc(x.spec)}　${esc(x.access)}</small></div>`).join("") || "<div class='what'>当てはまる物件がありません</div>";
+  chips(); drawPins();
+}
+function openItem(id) {
+  const x = st.items.find(v => v.id === id); if (!x) return;
+  st.sel = x;
+  $("detail").innerHTML = `<span class="kind">${esc(x.kind)}</span><span class="kind own">売主：${esc(st.company.name || "")}</span>
+    <h2>${esc(x.loc)}</h2>
+    <div class="price">${esc(yen(x.price))}${x.yield ? `<em>表面利回り ${x.yield}%</em>` : ""}</div>
+    <div class="spec">${esc(x.spec)}${x.access ? "<br>" + esc(x.access) : ""}</div>` +
+    (x.around && x.around.length ? `<div class="box"><h3>まわりの情報（国の公開データ）</h3>${x.around.map(r => `<div class="row"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("")}</div>` : "");
+  $("foot").innerHTML = `取引態様：売主（${esc(st.company.name || "")}の物件です。仲介手数料はかかりません）／物件番号 ${esc(x.id)}<br>
+    宅地建物取引業 ${esc(st.company.license || "")}。地図の印は町の中心で、物件そのものの位置ではありません。くわしい所在地・資料は、お問い合わせのあとにお伝えします。<br>
+    まわりの情報の出典：国土交通省 不動産情報ライブラリ（https://www.reinfolib.mlit.go.jp/）。「不動産取引価格情報」「地価公示・都道府県地価調査」「都市計画決定GISデータ」「国土数値情報」（国土交通省）をもとに${esc(st.company.name || "")}作成。洪水：「国土数値情報（洪水浸水想定区域データ（河川単位）令和7年度）」（国土交通省）を加工して作成。人口：国土数値情報 250mメッシュ別将来推計人口を加工して作成。<br>
+    このサービスは、国土交通省の不動産情報ライブラリのAPI機能を使用していますが、提供情報の最新性、正確性、完全性等が保証されたものではありません<br>
+    この資料は${esc(st.company.name || "")}が作成したもので、国が作成したものではありません。重要事項説明や契約の調査には使えません。`;
+  $("sheet").style.display = "block"; $("sheet").scrollTop = 0; $("count").style.display = "none";
+  drawPins();
+  if (st.map) { st.map.panTo({ lat: x.lat, lng: x.lng }); st.map.panBy(0, Math.round(window.innerHeight * 0.22)); }
+}
+function closeSheet() { st.sel = null; $("sheet").style.display = "none"; $("count").style.display = "block"; drawPins(); }
+function dlg(name) {
+  for (const n of ["d-form", "d-confirm", "d-done"]) $(n).style.display = n === name ? "block" : "none";
+  $("veil").style.display = name ? "flex" : "none";
+}
+function ask() {
+  const m = me();
+  if (!m) { $("f-err").textContent = ""; return dlg("d-form"); }
+  $("c-who").innerHTML = `${esc(m.nick)} さん<br>${esc(m.mail)}`;
+  $("c-what").innerHTML = `${esc(st.sel.kind)}・${esc(yen(st.sel.price))}（${esc(st.sel.loc)}）`;
+  $("c-err").textContent = ""; $("c-go").disabled = false;
+  dlg("d-confirm");
+}
+function saveMe() {
+  const nick = $("f-nick").value.trim(), mail = $("f-mail").value.trim();
+  if (!nick) return $("f-err").textContent = "呼び名を入れてください";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return $("f-err").textContent = "メールアドレスの形を確かめてください";
+  if (!$("f-ok").checked) return $("f-err").textContent = "同意のチェックを入れてください";
+  localStorage.setItem("kaiin_me", JSON.stringify({ nick, mail, agreed: new Date().toISOString().slice(0, 10) }));
+  ask();
+}
+async function send() {
+  const m = me(), x = st.sel;
+  $("c-go").disabled = true; $("c-err").textContent = "送っています…";
+  const body = { v: 1, id: x.id, kind: x.kind, loc: x.loc, price: x.price, nick: m.nick, mail: m.mail, agreed: m.agreed, hp: $("hp").value, at: new Date().toISOString() };
+  try {
+    if (!CFG.endpoint) throw new Error("受け口が未設定");
+    const r = await fetch(CFG.endpoint, { method: "POST", body: JSON.stringify(body) });   // 既定の text/plain で送る（余計な下調べの通信を出さない）
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "受け取れませんでした");
+    dlg("d-done");
+  } catch (e) {
+    $("c-go").disabled = false;
+    $("c-err").innerHTML = "送れませんでした。お手数ですが、物件番号 " + esc(x.id) + " を書いてメールでお知らせください。";
+  }
+}
+
+// ---- 地図（Google マップ）。価格の吹き出しは自前の重ね描き
+let Pin = null;
+function initMap() {
+  const b = new google.maps.LatLngBounds();
+  st.items.forEach(x => b.extend({ lat: x.lat, lng: x.lng }));
+  st.map = new google.maps.Map($("map"), { center: { lat: 35.0, lng: 135.75 }, zoom: 9, mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
+    gestureHandling: "greedy", clickableIcons: false });
+  if (st.items.length) st.map.fitBounds(b, { top: 110, bottom: 40, left: 30, right: 30 });
+  Pin = class extends google.maps.OverlayView {      // 注意: このクラスに「set」という名前のメソッドを作らない（地図に載らなくなる）
+    constructor(x) { super(); this.x = x; this.el = null; }
+    onAdd() {
+      const d = this.el = document.createElement("div");
+      d.className = "pin" + (st.sel && st.sel.id === this.x.id ? " sel" : "");
+      d.innerHTML = `${esc(yen(this.x.price))}<small>${esc(short(this.x.kind))}${this.x.yield ? " " + this.x.yield + "%" : ""}</small>`;
+      d.addEventListener("click", e => { e.stopPropagation(); openItem(this.x.id); });
+      this.getPanes().overlayMouseTarget.appendChild(d);
+    }
+    draw() { const p = this.getProjection().fromLatLngToDivPixel(new google.maps.LatLng(this.x.lat, this.x.lng)); if (p && this.el) { this.el.style.left = p.x + "px"; this.el.style.top = p.y + "px"; } }
+    onRemove() { if (this.el) { this.el.remove(); this.el = null; } }
+  };
+  st.map.addListener("click", closeSheet);
+  drawPins();
+}
+function drawPins() {
+  if (!st.map || !Pin) return;
+  st.pins.forEach(p => p.setMap(null));
+  st.pins = st.shown.map(x => { const p = new Pin(x); p.setMap(st.map); return p; });
+}
+window.initMap = initMap;
+
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.closest("#toggle")) { const l = $("list"); l.style.display = l.style.display === "block" ? "none" : "block"; return chips(); }
+  const c = t.closest(".chip"); if (c && c.dataset.g) { st.filter = c.dataset.g; return apply(); }
+  const k = t.closest(".card"); if (k) { $("list").style.display = "none"; chips(); return openItem(k.dataset.id); }
+  if (t.closest("#count")) { $("list").style.display = "block"; return chips(); }
+  if (t.closest("#close")) return closeSheet();
+  if (t.closest("#ask")) return ask();
+  if (t.closest("#f-go")) return saveMe();
+  if (t.closest("#c-go")) return send();
+  if (t.closest("#c-edit")) { const m = me() || {}; $("f-nick").value = m.nick || ""; $("f-mail").value = m.mail || ""; $("f-ok").checked = false; localStorage.removeItem("kaiin_me"); return dlg("d-form"); }
+  if (t.closest("[data-x]")) return dlg(null);
+});
+
+fetch("data.json", { cache: "no-store" }).then(r => r.json()).then(d => {
+  st.items = d.items || []; st.company = d.company || {};
+  apply();
+  const nomap = new URLSearchParams(location.search).has("nomap") || !CFG.key;
+  if (nomap) { $("list").style.display = "block"; $("map").innerHTML = "<div class='what' style='padding:70px 16px'>地図の鍵が未設定のため、一覧だけ表示しています</div>"; chips(); return; }
+  const s = document.createElement("script");
+  s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(CFG.key) + "&callback=initMap&loading=async&language=ja&region=JP";
+  s.async = true; document.head.appendChild(s);
+}).catch(() => { $("map").innerHTML = "<div class='what' style='padding:70px 16px'>物件の一覧を読めませんでした。時間をおいて開き直してください</div>"; });
+</script>
+</body>
+</html>
